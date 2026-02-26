@@ -1,0 +1,50 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Build
+        run: go build -v ./...
+
+      - name: Test
+        run: go test -v -race ./...
+
+  docker-build-push:
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t scheduler:${{ github.sha }} .
+
+      # Mocking push to registry
+      - name: Fake Push to ECR/GCR
+        run: echo "Pushing scheduler:${{ github.sha }} to container registry"
+
+  deploy:
+    needs: docker-build-push
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Mocking K8s deployment
+      - name: Deploy to K8s
+        run: |
+          echo "Updating K8s deployment with image scheduler:${{ github.sha }}"
+          # kubectl set image deployment/distributed-scheduler scheduler=scheduler:${{ github.sha }}
